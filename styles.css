@@ -175,9 +175,8 @@
    ============================================================ */
 
 .rrs-ticks {
-  /* 上上轮 text-muted 48% 太淡（看不见），上轮 text-normal 62% 太深（发黑），
-     这里取中间：text-muted 提到 78%，既有分量又不抢眼 */
-  --rrs-muted: color-mix(in srgb, var(--text-muted) 78%, transparent);
+  /* Use theme-token blend strong enough to clear WCAG AA 3:1 non-text contrast at opacity 0.55 */
+  --rrs-muted: color-mix(in srgb, var(--text-normal) 92%, var(--text-muted));
   --rrs-accent: var(--interactive-accent);
 
   position: absolute;
@@ -235,52 +234,96 @@
   opacity: 0.2;
 }
 
-/* ④ 标题刻度：按层级变长；当前那条高亮 */
+/* ④ 标题刻度：按层级变长的横线；当前那条高亮 */
 .rrs-ticks__heads {
+  display: none;
   position: absolute;
   inset: 0;
   pointer-events: none;
-  /* 层级分级已弃用 —— 刻度长度改由「该处的文本密度」决定（类似视频进度条
-     底下的峰值图）。这块代码保留着，想恢复层级分级删掉这行即可。 */
-  display: none;
 }
 
 .rrs-ticks__head {
   position: absolute;
-  right: 7px;
-  width: 16px;
+  right: 0;
+  width: 28px;
   height: 2px;
-  border-radius: 999px;
-  background: var(--rrs-muted);
-  opacity: 0.85;
+  border-radius: 1px 0 0 1px;
+  background: var(--text-normal);
+  opacity: 0.9;
+  z-index: 3;
   transform: translateY(-50%);
   transform-origin: right center;
-  transition:
-    opacity 110ms cubic-bezier(0.23, 1, 0.32, 1),
-    background-color 110ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: none;
 }
 
-/* 层级越浅越长，且拉大级差 —— 原来 16/24/20 之间只差 4px，看不出来 */
-.rrs-ticks__head[data-level="1"] {
-  width: 28px;
-}
-
-.rrs-ticks__head[data-level="2"] {
-  width: 24px;
-}
-
-.rrs-ticks__head[data-level="3"] {
-  width: 19px;
-}
-
-.rrs-ticks__head[data-level="4"] {
-  width: 16px;
+.rrs-ticks__head.rrs-is-current {
+  background: var(--rrs-accent);
+  opacity: 1;
 }
 
 .rrs-ticks__head.is-active {
-  height: 2px;
   background: var(--rrs-accent);
-  opacity: 0.9;
+  opacity: 0.95;
+}
+
+/* 进度条/滑块内部的标题标记线（由独立开关 showBarHeadingMarks 控制） */
+.rrs-ticks__bar-marks {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.rrs-ticks.rrs-has-bar-marks:not(.rrs-no-heads) .rrs-ticks__bar-marks {
+  display: block;
+}
+
+.rrs-ticks__bar-mark {
+  position: absolute;
+  right: 0;
+  left: auto;
+  width: var(--rrs-line-thickness, 2px);
+  height: 2px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--rrs-bar-remaining-color, var(--text-muted)) 30%, #000);
+  opacity: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.rrs-ticks__bar-mark[data-level="1"] {
+  height: 4px;
+}
+
+.rrs-ticks__bar-mark[data-level="2"] {
+  height: 3px;
+}
+
+.rrs-ticks__bar-mark[data-level="3"] {
+  height: 2px;
+}
+
+.rrs-ticks__bar-mark[data-level="4"] {
+  height: 1.5px;
+}
+
+.rrs-ticks__bar-mark[data-level="5"],
+.rrs-ticks__bar-mark[data-level="6"] {
+  height: 1px;
+}
+
+.rrs-ticks__bar-mark.rrs-head--in-fill {
+  background: color-mix(in srgb, var(--rrs-progress-color, var(--interactive-accent)) 55%, #000);
+}
+
+.rrs-ticks.rrs-mode-slider .rrs-ticks__bar-mark {
+  width: var(--rrs-slider-thickness, 4px);
+  background: color-mix(in srgb, var(--text-normal) 48%, transparent);
+}
+
+.rrs-ticks.rrs-mode-slider .rrs-ticks__bar-mark.rrs-head--in-fill {
+  background: color-mix(in srgb, var(--rrs-progress-color, var(--interactive-accent)) 55%, #000);
 }
 
 /* ⑤ 当前位置 */
@@ -293,7 +336,6 @@
   background: var(--rrs-accent);
   opacity: 0.58;
   transform: translateY(-50%);
-  transition: top 90ms ease-out;
   pointer-events: none;
 }
 
@@ -361,44 +403,950 @@
   opacity: 0.5;
 }
 
-/* ---- 赞助区块 ---- */
+/* ---- Slider default value tick marker ---- */
 
-.sp-box {
-  margin-top: 1em;
-  padding: 0.9em 1em;
+.rrs-slider-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 0;
+}
+
+.rrs-slider-wrap > input[type="range"] {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rrs-slider-wrap > input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 78%, var(--background-primary));
+}
+
+.rrs-slider-wrap > input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 78%, var(--background-primary));
+}
+
+.rrs-slider-wrap > input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  border: 2px solid var(--background-primary);
+}
+
+.rrs-slider-wrap > input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  border: 2px solid var(--background-primary);
+}
+
+.rrs-slider-wrap > input[type="range"]:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.rrs-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.rrs-item:focus-visible,
+.rrs-resume-btn:focus-visible,
+.rrs-about-meta a:focus-visible,
+.rrs-ticks:focus-visible,
+.rrs-reset-confirm button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.rrs-ticks:focus-visible {
   border-radius: 6px;
-  background: var(--background-secondary);
 }
 
-.sp-title {
-  margin-bottom: 0.35em;
-  color: var(--text-normal);
-  font-weight: 600;
-  font-size: var(--font-ui-small, 0.95em);
-}
-
-.sp-body {
-  margin-bottom: 0.7em;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller, 0.9em);
-  line-height: 1.55;
-}
-
-/* 单一入口（GitHub Sponsors）。做成一行链接，
-   不再有国内 / 海外分列 —— 见 sponsor.js 顶部注释。 */
-.sp-row {
+.rrs-reset-confirm {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5em;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--text-muted);
+  border-radius: 6px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-smaller, 12px);
 }
 
-.sp-row a.sp-link {
+.rrs-reset-confirm[hidden] {
+  display: none;
+}
+
+.rrs-reset-confirm-text {
+  flex: 1 1 160px;
+  line-height: 1.4;
+}
+
+.rrs-reset-confirm-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rrs-advanced-panel {
+  margin: 4px 0 8px 0;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--text-muted);
+}
+
+.rrs-advanced-panel[hidden] {
+  display: none;
+}
+
+.rrs-ticks:not(.is-ready) * {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rrs-root,
+  .rrs-root *,
+  .rrs-ticks,
+  .rrs-ticks * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.rrs-slider-default-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rrs-default-ratio, 0) * (100% - 14px) + 7px);
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    to bottom,
+    var(--text-normal) 0 4px,
+    transparent 4px calc(100% - 4px),
+    var(--text-normal) calc(100% - 4px) 100%
+  );
+  border-radius: 1px;
+  opacity: 1;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ============================================================
+   Reading Rail Sidebar — Extensions (appended; original untouched)
+   ============================================================ */
+
+.rrs-ticks.rrs-ext {
+  /* Theme-following color tokens updated dynamically in applyRailModifiersAndVars() */
+  --rrs-progress-color: var(--interactive-accent);
+  --rrs-progress-hover-color: var(--interactive-accent-hover);
+  --rrs-bar-filled-color: var(--interactive-accent);
+  --rrs-bar-remaining-color: var(--rrs-muted);
+  --rrs-tick-major-color: var(--rrs-muted);
+  --rrs-tick-medium-color: var(--rrs-muted);
+  --rrs-tick-minor-color: var(--rrs-muted);
+
+  /* Shared unit geometry — zero internal inset stacked on top of position gap */
+  --rrs-pos-gap: 0px;
+  --rrs-bottom-clearance: calc(max(var(--mobile-navbar-height, 56px), 56px) + 12px + env(safe-area-inset-bottom, 0px));
+  --rrs-rail-length: 46%;
+  --rrs-rail-length-ratio: 0.46;
+  --rrs-rail-cross: 36px;
+  --rrs-header-offset: 0px;
+  --rrs-line-thickness: 2px;
+  --rrs-slider-thickness: 4px;
+  --rrs-dot-size: 10px;
+  --rrs-tick-scale: 1;
+  --rrs-tick-pad-start: 0px;
+  --rrs-tick-pad-end: 0px;
+
+  opacity: 1;
+  transition: opacity 250ms ease;
+}
+
+.rrs-ticks.rrs-ext.is-auto-hidden {
+  opacity: 0;
+}
+
+/* ---------- 1) Four discrete positions measured to FIRST PAINTED PIXEL ---------- */
+
+/* flush: hugs screen edge — 0px to first painted pixel (default) */
+.rrs-ticks.rrs-pos-flush {
+  --rrs-pos-gap: 0px;
+  top: auto;
+  left: auto;
+  right: calc(0px + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: var(--rrs-rail-cross);
+  height: var(--rrs-rail-length);
+  max-height: max(0px, calc(100% - var(--rrs-header-offset, 0px) - 20px - env(safe-area-inset-bottom, 0px)));
+  overflow: visible;
+}
+
+/* touching: WhatsApp gap — 8px to first painted pixel */
+.rrs-ticks.rrs-pos-touching {
+  --rrs-pos-gap: 8px;
+  top: auto;
+  left: auto;
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: var(--rrs-rail-cross);
+  height: var(--rrs-rail-length);
+  max-height: max(0px, calc(100% - var(--rrs-header-offset, 0px) - 20px - env(safe-area-inset-bottom, 0px)));
+  overflow: visible;
+}
+
+/* offset: the original plugin's own box model, copied verbatim —
+   .rrs-ticks { right: 10px; width: 36px } with its marks at right: 7px inside that band. */
+.rrs-ticks.rrs-pos-offset {
+  --rrs-pos-gap: 10px;
+  top: auto;
+  left: auto;
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: var(--rrs-rail-cross);
+  height: var(--rrs-rail-length);
+  max-height: max(0px, calc(100% - var(--rrs-header-offset, 0px) - 20px - env(safe-area-inset-bottom, 0px)));
+  overflow: visible;
+}
+
+/* bottom: horizontal rail inside 12px side margins above floating action buttons */
+.rrs-ticks.rrs-pos-bottom {
+  top: auto;
+  left: 50%;
+  right: auto;
+  bottom: var(--rrs-bottom-clearance);
+  width: calc((100% - 24px) * var(--rrs-rail-length-ratio, 0.95));
+  max-width: calc(100% - 24px);
+  height: var(--rrs-rail-cross);
+  max-height: max(0px, calc(100% - var(--rrs-header-offset, 0px) - var(--rrs-bottom-clearance)));
+  transform: translateX(-50%);
+  z-index: 3;
+}
+
+/* ---------- 2) Single original ruler baseline per orientation ---------- */
+
+.rrs-ticks.rrs-pos-flush .rrs-ticks__base,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__base,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__base {
+  top: var(--rrs-tick-pad-start, 0px);
+  bottom: var(--rrs-tick-pad-end, 0px);
+  right: 0;
+  left: auto;
+  align-items: flex-end;
+}
+
+.rrs-ticks.rrs-pos-flush .rrs-ticks__heads,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__heads,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__heads {
+  top: var(--rrs-tick-pad-start, 0px);
+  bottom: var(--rrs-tick-pad-end, 0px);
+  right: 0;
+  left: 0;
+}
+
+/* Upstream moving position bar (.rrs-ticks__now): 28px long, 2px thick, accent, 0.58 opacity, flush against the dot */
+.rrs-ticks.rrs-ext .rrs-ticks__now {
+  display: none;
+}
+
+.rrs-ticks.rrs-ext.rrs-has-dash .rrs-ticks__now {
   display: block;
-  padding: 0.15em 0;
-  color: var(--text-accent);
-  text-decoration: none;
 }
 
-.sp-row a.sp-link:hover {
-  text-decoration: underline;
+.rrs-ticks.rrs-pos-flush .rrs-ticks__now,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__now,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__now {
+  left: auto;
+  right: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
+  width: 28px;
+  height: 2px;
+  opacity: 0.58;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  z-index: 4;
+}
+
+/* When progress bar + dot are present (progress_ticks), align horizontal ticks flush beside the dot/bar */
+.rrs-ticks.rrs-has-line.rrs-pos-flush .rrs-ticks__base,
+.rrs-ticks.rrs-has-line.rrs-pos-touching .rrs-ticks__base,
+.rrs-ticks.rrs-has-line.rrs-pos-offset .rrs-ticks__base,
+.rrs-ticks.rrs-has-line.rrs-pos-flush .rrs-ticks__heads,
+.rrs-ticks.rrs-has-line.rrs-pos-touching .rrs-ticks__heads,
+.rrs-ticks.rrs-has-line.rrs-pos-offset .rrs-ticks__heads {
+  right: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
+  left: auto;
+}
+
+/* Ticks-only offset position: original 7px mark inset inside the 36px band */
+.rrs-ticks.rrs-mode-ticks.rrs-pos-offset .rrs-ticks__base,
+.rrs-ticks.rrs-mode-ticks.rrs-pos-offset .rrs-ticks__heads {
+  right: 7px;
+  left: auto;
+}
+
+/* bottom: horizontal rail, baseline flush at bottom:0 (zero stacked inset) */
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__base {
+  top: 0;
+  bottom: 0;
+  left: var(--rrs-tick-pad-start, 0px);
+  right: var(--rrs-tick-pad-end, 0px);
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__heads {
+  top: 0;
+  bottom: 0;
+  left: var(--rrs-tick-pad-start, 0px);
+  right: var(--rrs-tick-pad-end, 0px);
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-marks {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+
+.rrs-ticks.rrs-pos-bottom.rrs-has-line .rrs-ticks__base,
+.rrs-ticks.rrs-pos-bottom.rrs-has-line .rrs-ticks__heads {
+  bottom: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__tick {
+  position: absolute;
+  top: auto;
+  bottom: 0;
+  right: auto;
+  width: 1px;
+  height: 12px;
+  transform: translateX(-50%);
+  transform-origin: center bottom;
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__head {
+  top: auto;
+  bottom: 0;
+  right: auto;
+  width: 2px;
+  height: 28px;
+  transform: translateX(-50%);
+  transform-origin: center bottom;
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark {
+  top: auto;
+  bottom: 0;
+  right: auto;
+  left: 0;
+  width: 2px;
+  height: var(--rrs-line-thickness, 2px);
+  transform: translateX(-50%);
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="1"] { width: 4px; }
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="2"] { width: 3px; }
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="3"] { width: 2px; }
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="4"] { width: 1.5px; }
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="5"],
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bar-mark[data-level="6"] { width: 1px; }
+
+.rrs-ticks.rrs-pos-bottom.rrs-mode-slider .rrs-ticks__bar-mark {
+  height: var(--rrs-slider-thickness, 4px);
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__now {
+  top: auto;
+  bottom: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
+  right: auto;
+  width: 2px;
+  height: 28px;
+  opacity: 0.58;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  z-index: 4;
+}
+
+/* ---------- 3) Filler ticks (12x1 muted @ 0.55) vs Heading marks (28/24/19/16x2 text-normal @ 0.9) ---------- */
+
+.rrs-ticks.rrs-has-heads .rrs-ticks__heads {
+  display: block;
+}
+
+.rrs-ticks.rrs-ext.rrs-pos-flush .rrs-ticks__base,
+.rrs-ticks.rrs-ext.rrs-pos-touching .rrs-ticks__base,
+.rrs-ticks.rrs-ext.rrs-pos-offset .rrs-ticks__base {
+  display: block;
+}
+
+.rrs-ticks.rrs-ext .rrs-ticks__tick {
+  position: absolute;
+  width: 12px;
+  height: 1px;
+  background: var(--rrs-tick-minor-color);
+  opacity: 0.55;
+  transition: none;
+}
+
+.rrs-ticks.rrs-ext.rrs-pos-flush .rrs-ticks__tick,
+.rrs-ticks.rrs-ext.rrs-pos-touching .rrs-ticks__tick,
+.rrs-ticks.rrs-ext.rrs-pos-offset .rrs-ticks__tick {
+  left: auto;
+  right: 0;
+  transform: translateY(-50%);
+  transform-origin: right center;
+}
+
+.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__tick {
+  width: 1px;
+  height: 12px;
+}
+
+.rrs-ticks.rrs-ext.rrs-pos-flush .rrs-ticks__tick,
+.rrs-ticks.rrs-ext.rrs-pos-touching .rrs-ticks__tick,
+.rrs-ticks.rrs-ext.rrs-pos-offset .rrs-ticks__tick,
+.rrs-ticks.rrs-ext.rrs-pos-flush .rrs-ticks__head,
+.rrs-ticks.rrs-ext.rrs-pos-touching .rrs-ticks__head,
+.rrs-ticks.rrs-ext.rrs-pos-offset .rrs-ticks__head {
+  border-radius: 1px 0 0 1px;
+}
+
+.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__tick,
+.rrs-ticks.rrs-ext.rrs-pos-bottom .rrs-ticks__head {
+  border-radius: 1px 1px 0 0;
+}
+
+.rrs-ticks.rrs-ext .rrs-ticks__head,
+.rrs-ticks.rrs-ext .rrs-ticks__head[data-tier="major"],
+.rrs-ticks.rrs-ext .rrs-ticks__head[data-tier="medium"],
+.rrs-ticks.rrs-ext .rrs-ticks__head[data-tier="minor"],
+.rrs-ticks.rrs-ext .rrs-ticks__head.is-active {
+  opacity: 0.9;
+}
+
+.rrs-ticks.rrs-ext .rrs-ticks__now {
+  background: var(--rrs-progress-color);
+  opacity: 0.58;
+}
+
+/* current section's heading mark: the one thing the switch accents (beats the ext head rule) */
+.rrs-ticks.rrs-ext .rrs-ticks__head.rrs-is-current {
+  background: var(--rrs-accent);
+  opacity: 1;
+}
+
+.rrs-ticks.rrs-ext.is-dragging .rrs-ticks__now,
+.rrs-ticks.rrs-ext.is-dragging .rrs-ticks__dot {
+  background: var(--rrs-progress-hover-color);
+}
+
+/* ---------- 4) Progress line (flush at first-ink gap) ---------- */
+
+.rrs-ticks__line {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.rrs-ticks.rrs-has-line .rrs-ticks__line {
+  display: block;
+}
+
+.rrs-ticks__line-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--rrs-bar-filled-color);
+  border-radius: 999px;
+}
+
+.rrs-ticks__line-rem {
+  position: absolute;
+  background: var(--rrs-bar-remaining-color);
+  opacity: 0.55;
+  border-radius: 999px;
+}
+
+.rrs-ticks.rrs-pos-flush .rrs-ticks__line,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__line,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__line {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  left: auto;
+  width: var(--rrs-line-thickness);
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__line {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--rrs-line-thickness);
+}
+
+.rrs-ticks.rrs-pos-flush .rrs-ticks__line-fill,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__line-fill,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__line-fill {
+  width: 100%;
+  height: 0%;
+}
+
+.rrs-ticks.rrs-pos-flush .rrs-ticks__line-rem,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__line-rem,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__line-rem {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 0%;
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__line-fill {
+  height: 100%;
+  width: 0%;
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__line-rem {
+  top: 0;
+  bottom: 0;
+  right: 0;
+  left: 0%;
+}
+
+/* ---------- 5) Progress dot marker (renders ONLY when line is shown) ---------- */
+
+.rrs-ticks__dot {
+  display: none;
+  position: absolute;
+  width: var(--rrs-dot-size);
+  height: var(--rrs-dot-size);
+  border-radius: 999px;
+  /* position knob only: neutral, never the accent */
+  background: var(--text-normal);
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--background-primary) 75%, transparent);
+}
+
+.rrs-ticks.rrs-mode-progress .rrs-ticks__dot,
+.rrs-ticks.rrs-has-line.rrs-mode-progress_ticks .rrs-ticks__dot {
+  display: block;
+}
+
+.rrs-ticks.rrs-pos-flush .rrs-ticks__dot,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__dot,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__dot {
+  left: auto;
+  right: calc(var(--rrs-line-thickness) / 2 - var(--rrs-dot-size) / 2);
+  transform: translateY(-50%);
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__dot {
+  top: auto;
+  bottom: calc(var(--rrs-line-thickness) / 2 - var(--rrs-dot-size) / 2);
+  transform: translateX(-50%);
+}
+
+/* ---------- 6) Page / percentage badge (strictly inside rail box) ---------- */
+
+.rrs-ticks__page {
+  display: none;
+  position: absolute;
+  box-sizing: border-box;
+  padding: 1px 2px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: plaintext;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--text-muted) 88%, var(--text-normal));
+  width: fit-content;
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.rrs-ticks.rrs-has-page .rrs-ticks__page {
+  display: block;
+}
+
+.rrs-ticks.rrs-pos-flush .rrs-ticks__page,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__page,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__page {
+  /* Badge sits above the rail at its natural size; the rail starts below it. */
+  top: auto;
+  bottom: calc(100% + 4px);
+  right: 0;
+  left: auto;
+  font-size: 11px;
+  line-height: 1.25;
+  padding: 2px 6px;
+  text-align: center;
+}
+
+.rrs-ticks__page-line {
+  display: block;
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__page {
+  top: calc(100% + 4px);
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+/* ---------- 7) Merged rail modes: slider / progress / progress_ticks / ticks ---------- */
+
+.rrs-ticks__slider {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rrs-ticks.rrs-mode-slider .rrs-ticks__slider {
+  display: block;
+}
+
+/* Slider spans full .view-content below measured .view-header overlap */
+.rrs-ticks.rrs-mode-slider.rrs-pos-flush,
+.rrs-ticks.rrs-mode-slider.rrs-pos-touching,
+.rrs-ticks.rrs-mode-slider.rrs-pos-offset {
+  top: calc(var(--rrs-header-offset, 0px) + env(safe-area-inset-top, 0px));
+  bottom: env(safe-area-inset-bottom, 0px);
+  height: auto;
+  max-height: none;
+}
+
+.rrs-ticks.rrs-mode-slider.rrs-pos-bottom {
+  left: 12px;
+  right: 12px;
+  width: auto;
+  transform: none;
+}
+
+.rrs-ticks.rrs-mode-slider {
+  overflow: visible;
+  z-index: 3;
+}
+
+.rrs-ticks.rrs-mode-slider.rrs-pos-flush .rrs-ticks__page,
+.rrs-ticks.rrs-mode-slider.rrs-pos-touching .rrs-ticks__page,
+.rrs-ticks.rrs-mode-slider.rrs-pos-offset .rrs-ticks__page {
+  top: 2px;
+  bottom: auto;
+  right: 1px;
+  left: auto;
+  z-index: 5;
+  pointer-events: auto;
+  background: var(--background-primary);
+}
+
+.rrs-ticks.rrs-mode-slider.rrs-pos-bottom .rrs-ticks__page {
+  z-index: 5;
+  pointer-events: auto;
+  background: var(--background-primary);
+}
+
+/* Faint muted track (20%) with opacity 1; thumb sits as sibling at full opacity */
+.rrs-slider__track {
+  position: absolute;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 20%, transparent);
+  opacity: 1;
+  pointer-events: none;
+}
+
+.rrs-slider__thumb {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--rrs-progress-color);
+  opacity: 1;
+  pointer-events: none;
+}
+
+.rrs-ticks.rrs-mode-slider.is-dragging .rrs-slider__thumb {
+  background: var(--interactive-accent-hover);
+}
+
+/* Slider track outer edge strictly equals first painted pixel gap (0 / 8 / 15px) */
+.rrs-ticks.rrs-mode-slider.rrs-pos-flush .rrs-slider__track,
+.rrs-ticks.rrs-mode-slider.rrs-pos-flush .rrs-slider__thumb,
+.rrs-ticks.rrs-mode-slider.rrs-pos-touching .rrs-slider__track,
+.rrs-ticks.rrs-mode-slider.rrs-pos-touching .rrs-slider__thumb,
+.rrs-ticks.rrs-mode-slider.rrs-pos-offset .rrs-slider__track,
+.rrs-ticks.rrs-mode-slider.rrs-pos-offset .rrs-slider__thumb {
+  top: 0;
+  left: auto;
+  width: var(--rrs-slider-thickness);
+  right: 0;
+  transform: none;
+}
+
+.rrs-ticks.rrs-mode-slider.rrs-pos-flush .rrs-slider__track,
+.rrs-ticks.rrs-mode-slider.rrs-pos-touching .rrs-slider__track,
+.rrs-ticks.rrs-mode-slider.rrs-pos-offset .rrs-slider__track {
+  bottom: 0;
+}
+
+.rrs-ticks.rrs-mode-slider.rrs-pos-bottom .rrs-slider__track,
+.rrs-ticks.rrs-mode-slider.rrs-pos-bottom .rrs-slider__thumb {
+  left: 0;
+  height: var(--rrs-slider-thickness);
+  bottom: 0;
+}
+
+.rrs-ticks.rrs-mode-slider.rrs-pos-bottom .rrs-slider__track {
+  right: 0;
+}
+
+/* Hide ticks/line/dot/dash completely in slider mode (bar marks remain controlled by toggle) */
+.rrs-ticks.rrs-mode-slider .rrs-ticks__base,
+.rrs-ticks.rrs-mode-slider .rrs-ticks__heads,
+.rrs-ticks.rrs-mode-slider .rrs-ticks__line,
+.rrs-ticks.rrs-mode-slider .rrs-ticks__now,
+.rrs-ticks.rrs-mode-slider .rrs-ticks__dot {
+  display: none !important;
+}
+
+/* progress only: hide horizontal ruler & heading ticks (bar marks remain controlled by toggle) */
+.rrs-ticks.rrs-mode-progress .rrs-ticks__base,
+.rrs-ticks.rrs-mode-progress .rrs-ticks__heads,
+.rrs-ticks.rrs-mode-progress .rrs-ticks__now {
+  display: none !important;
+}
+
+/* ticks only: hide line, dot, dash, and bar marks */
+.rrs-ticks.rrs-mode-ticks .rrs-ticks__line,
+.rrs-ticks.rrs-mode-ticks .rrs-ticks__dot,
+.rrs-ticks.rrs-mode-ticks .rrs-ticks__now,
+.rrs-ticks.rrs-mode-ticks .rrs-ticks__bar-marks {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rrs-ticks.rrs-ext .rrs-ticks__now,
+  .rrs-ticks.rrs-ext {
+    transition: none !important;
+  }
+}
+
+/* ---------- 8) Long-press section heading bubble ---------- */
+
+.rrs-ticks__bubble {
+  display: none;
+  position: absolute;
+  max-width: min(68vw, 260px);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  unicode-bidi: plaintext;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 4px 14px color-mix(in srgb, black 18%, transparent);
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rrs-ticks__bubble.is-visible {
+  display: block;
+}
+
+.rrs-ticks.rrs-pos-flush .rrs-ticks__bubble,
+.rrs-ticks.rrs-pos-touching .rrs-ticks__bubble,
+.rrs-ticks.rrs-pos-offset .rrs-ticks__bubble {
+  right: calc(100% + 14px);
+  transform: translateY(-50%);
+}
+
+.rrs-ticks.rrs-pos-bottom .rrs-ticks__bubble {
+  bottom: calc(100% + 28px);
+  transform: translateX(-50%);
+}
+
+/* ---------- 9) Hide status bar in reading view only (three-dot menu preserved) ---------- */
+
+body.rrs-hide-status-bar .status-bar,
+body.rrs-hide-status-bar .workspace-status-bar,
+body.rrs-hide-status-bar .app-container > .status-bar {
+  display: none !important;
+}
+
+body.rrs-hide-status-bar .workspace-leaf-content[data-type="markdown"] .view-header,
+body.rrs-hide-status-bar .workspace-leaf-content[data-type="markdown"] .view-actions,
+body.rrs-hide-status-bar .workspace-leaf-content[data-type="markdown"] .view-action {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+/* ---------- 10) Content inset removed — rail never reserves space for text ---------- */
+
+/* ---------- 12) Settings group headings ---------- */
+
+.rrs-settings-group-heading {
+  margin: 14px 0 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* ---------- 13) No headings in the document (PDF or plain note) ---------- */
+/* The tick column is the original plugin's ruler: it is painted for every note and
+   stays visible even when the note has no headings to mark. Only the heading marks
+   and the progress-only position bar step aside. */
+
+.rrs-ticks.rrs-no-heads .rrs-ticks__head {
+  display: none !important;
+}
+
+.rrs-ticks.rrs-no-heads.rrs-mode-progress .rrs-ticks__now {
+  display: none !important;
+}
+
+.rrs-ticks.rrs-no-heads:not(.rrs-mode-slider) .rrs-ticks__dot {
+  display: block !important;
+}
+
+/* ---------- Rail side: left ---------- */
+/* Everything the right-hand rail anchors to its right edge is mirrored onto the
+   left edge. Distances (flush / touching / offset), the bar, the heading slices,
+   the dot, the badge and the bubble all keep the same numbers. */
+
+.rrs-ticks.rrs-side-left.rrs-pos-flush {
+  left: calc(0px + env(safe-area-inset-left, 0px));
+  right: auto;
+}
+
+.rrs-ticks.rrs-side-left.rrs-pos-touching {
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  right: auto;
+}
+
+.rrs-ticks.rrs-side-left.rrs-pos-offset {
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  right: auto;
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__base {
+  right: auto;
+  left: 0;
+  align-items: flex-start;
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__heads {
+  right: auto;
+  left: 0;
+}
+
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-flush .rrs-ticks__base,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-touching .rrs-ticks__base,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-offset .rrs-ticks__base,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-flush .rrs-ticks__heads,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-touching .rrs-ticks__heads,
+.rrs-ticks.rrs-side-left.rrs-has-line.rrs-pos-offset .rrs-ticks__heads {
+  right: auto;
+  left: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__head {
+  right: auto;
+  left: 0;
+  transform-origin: left center;
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__bar-mark {
+  right: auto;
+  left: 0;
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__line {
+  right: auto;
+  left: 0;
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__now {
+  right: auto;
+  left: calc(var(--rrs-line-thickness) / 2 + var(--rrs-dot-size) / 2 + 1px);
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__dot {
+  right: auto;
+  left: calc(var(--rrs-line-thickness) / 2 - var(--rrs-dot-size) / 2);
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__page {
+  right: auto;
+  left: 0;
+}
+
+.rrs-ticks.rrs-side-left .rrs-ticks__bubble {
+  right: auto;
+  left: calc(100% + 14px);
+}
+
+.rrs-ticks.rrs-side-left.rrs-mode-ticks.rrs-pos-offset .rrs-ticks__base,
+.rrs-ticks.rrs-side-left.rrs-mode-ticks.rrs-pos-offset .rrs-ticks__heads {
+  right: auto;
+  left: 7px;
+}
+
+.rrs-ticks.rrs-ext.rrs-side-left.rrs-pos-flush .rrs-ticks__tick,
+.rrs-ticks.rrs-ext.rrs-side-left.rrs-pos-touching .rrs-ticks__tick,
+.rrs-ticks.rrs-ext.rrs-side-left.rrs-pos-offset .rrs-ticks__tick {
+  left: 0;
+  right: auto;
+  transform-origin: left center;
+  border-radius: 0 1px 1px 0;
+}
+
+.rrs-ticks.rrs-ext.rrs-side-left.rrs-pos-flush .rrs-ticks__head,
+.rrs-ticks.rrs-ext.rrs-side-left.rrs-pos-touching .rrs-ticks__head,
+.rrs-ticks.rrs-ext.rrs-side-left.rrs-pos-offset .rrs-ticks__head {
+  border-radius: 0 1px 1px 0;
 }
